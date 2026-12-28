@@ -4,8 +4,7 @@ import '@fontsource-variable/space-grotesk/index.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './App.css';
 import SolarMetricsPanel from './components/SolarMetricsPanel';
-import StationPicker from './components/StationPicker';
-import { cityList } from './cities';
+import { cityList, City, sameStation } from './cities';
 
 function Clock() {
   const [now, setNow] = useState(new Date());
@@ -18,6 +17,11 @@ function Clock() {
 
 export default function App() {
   const [station, setStation] = useState(cityList.find((city) => city.name === 'Istanbul')!);
+  const [comparison, compare] = useState<City>();
+  function track(city: City) {
+    if (comparison && sameStation(city, comparison)) compare(station);
+    setStation(city);
+  }
   const [fiction, setFiction] = useState(true);
   const help = useRef<HTMLDialogElement>(null);
 
@@ -47,15 +51,14 @@ export default function App() {
       </header>
       <main className="wrap">
         <SolarMetricsPanel
-          key={JSON.stringify(station)}
           latitude={station.lat}
           longitude={station.lon}
           fiction={fiction}
-          picker={<StationPicker station={station} select={setStation} />}
+          network={{ station, comparison, track, compare }}
         />
         <footer>
           <a href="https://power.larc.nasa.gov/">NASA POWER ↗</a> · Daily surface solar energy{' '}
-          <span>Solar illustration · AI generated</span>
+          <span>Earth · Natural Earth / Solar art · AI generated</span>
         </footer>
       </main>
       <dialog ref={help} aria-label="About this tracker">
@@ -71,6 +74,12 @@ export default function App() {
         <p>
           Select a point or use the arrow keys on the chart to compare it with exactly seven days
           earlier. A missing reading or zero baseline prevents comparison.
+        </p>
+        <p>
+          Drag Earth to rotate or focus the globe and use the arrow keys. Select a marker to track a
+          station or compare it against the primary station. The dashed trace follows the second
+          city on the primary station’s calendar. Each location uses its local solar day. The
+          mission log and summary describe the primary station.
         </p>
         <p>
           Science Mode shows measurements only. Astrophage Mode adds a fictional simulation inspired

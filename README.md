@@ -10,9 +10,11 @@ Inspired by *Project Hail Mary*, **Astrophage Tracker** visualizes solar irradia
 
 - **Astrophage Mode** opens on Istanbul. Select a mission report to inspect the two readings behind a fictional alert.
 - **Science Mode** shows range statistics and coverage. Switching modes preserves the station and selected date.
+- Rotate Earth by dragging or using the arrow keys. Select a glowing marker to track it or compare it against the primary station. The nearby stations menu separates overlapping markers. Zoom in for detail or use the crosshair to recenter.
+- Compare any two stations on the primary station’s calendar. The solid line is primary, the dashed line is secondary. The difference is secondary minus primary for that date. Blank days stay missing. Swap stations to switch the mission log and summary. The browser caches successful NASA responses for up to 15 minutes by coordinates and date range.
 - Choose 7D, 30D or 3M, then tap the plot or use the arrow keys, Home and End. The outlined dot marks the comparison day when visible.
 - Select the station to use a preset, enter coordinates or search by city with an OpenCage key.
-- The solar panorama is AI-generated artwork. Measurements come from NASA POWER.
+- The globe uses Natural Earth coastlines from world-atlas and an orthographic D3 projection. The solar panorama is AI-generated artwork. Measurements come from NASA POWER.
 
 ---
 

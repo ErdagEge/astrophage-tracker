@@ -14,13 +14,22 @@ import { displayDate, Reading } from '../solar';
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement, Tooltip, Filler);
 
 interface Props {
+  primary?: string;
+  comparison?: { name: string; values: (number | null)[] };
   rows: Reading[];
   selected: number;
   choose: (index: number) => void;
   fiction: boolean;
 }
 
-export default function IrradianceGraph({ rows, selected, choose, fiction }: Props) {
+export default function IrradianceGraph({
+  primary,
+  comparison,
+  rows,
+  selected,
+  choose,
+  fiction,
+}: Props) {
   const accent = fiction ? '#ff884d' : '#58e6d3';
   const ticks = { color: '#a1acb9', font: { family: 'IBM Plex Mono', size: 11 } };
   const options: ChartOptions<'line'> = {
@@ -36,7 +45,10 @@ export default function IrradianceGraph({ rows, selected, choose, fiction }: Pro
       tooltip: {
         callbacks: {
           title: (items) => displayDate(rows[items[0].dataIndex].date, true),
-          label: (item) => item.formattedValue + ' kWh/m²/day',
+          label: (item) =>
+            (item.dataset.label ? item.dataset.label + ' · ' : '') +
+            item.formattedValue +
+            ' kWh/m²/day',
         },
       },
     },
@@ -83,6 +95,7 @@ export default function IrradianceGraph({ rows, selected, choose, fiction }: Pro
           labels: rows.map((row) => displayDate(row.date)),
           datasets: [
             {
+              label: primary,
               data: rows.map((row) => row.value),
               fill: true,
               borderColor: accent,
@@ -107,6 +120,28 @@ export default function IrradianceGraph({ rows, selected, choose, fiction }: Pro
               pointHoverRadius: 5,
               cubicInterpolationMode: 'monotone',
             },
+            ...(comparison
+              ? [
+                  {
+                    label: comparison.name,
+                    data: comparison.values,
+                    borderColor: '#93baff',
+                    backgroundColor: '#93baff',
+                    borderWidth: 2,
+                    borderDash: [6, 4],
+                    fill: false,
+                    pointRadius: comparison.values.map((_, i) =>
+                      i === selected
+                        ? 5
+                        : comparison.values[i - 1] == null && comparison.values[i + 1] == null
+                          ? 2
+                          : 0,
+                    ),
+                    pointHoverRadius: 5,
+                    cubicInterpolationMode: 'monotone' as const,
+                  },
+                ]
+              : []),
           ],
         }}
       />

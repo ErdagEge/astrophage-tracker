@@ -1,13 +1,8 @@
-import { useEffect, useState } from 'react';
-import { fetchSolarIrradiance } from '../services/nasaPowerService';
-import {
-  dailySeries,
-  Reading,
-  requestRange,
-  displayDate,
-  percentText,
-  weeklyChange,
-} from '../solar';
+import { useState } from 'react';
+import { useReadings } from '../useReadings';
+import Network, { NetworkProps } from './Network';
+
+import { alignReadings, displayDate, percentText, weeklyChange } from '../solar';
 import IrradianceGraph from './IrradianceGraph';
 import ObservationPanel from './ObservationPanel';
 import {
@@ -24,40 +19,20 @@ import {
 interface Props {
   latitude: number;
   longitude: number;
-  picker?: React.ReactNode;
+  network?: NetworkProps;
   fiction?: boolean;
 }
 
-function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Props) {
-  const [series, setSeries] = useState<Reading[]>([]);
-  const [status, setStatus] = useState('Loading NASA POWER data…');
-
-  const [attempt, retry] = useState(0);
+function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Props) {
+  const { rows: series, status, retry } = useReadings(latitude, longitude);
+  const comparison = network?.comparison;
+  const other = useReadings(comparison?.lat, comparison?.lon);
+  const aligned = alignReadings(series, other.rows);
   const [range, setRange] = useState(30);
-  const [cursor, setCursor] = useState<number | null>(null);
-
-  useEffect(() => {
-    setCursor(null);
-    const { start, end } = requestRange(new Date());
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    setStatus('Loading NASA POWER data…');
-    fetchSolarIrradiance(latitude, longitude, start, end, signal)
-      .then((data) => {
-        if (signal.aborted) return;
-        const readings = dailySeries(data.properties.parameter.ALLSKY_SFC_SW_DWN);
-        setSeries(readings);
-        setStatus(readings.length ? '' : 'No readings available for this period.');
-      })
-      .catch(() => {
-        if (!signal.aborted) setStatus('Could not load NASA POWER data.');
-      });
-    return () => controller.abort();
-  }, [latitude, longitude, attempt]);
-
+  const [cursor, setCursor] = useState<string | null>(null);
   const start = Math.max(0, series.length - range);
-  const index = cursor ?? series.length - 1;
+  const selected = series.findIndex((row) => row.date === cursor);
+  const index = selected >= start ? selected : series.length - 1;
   const reading = series[index];
   const change = weeklyChange(series, index);
   const Trend = change && change.percent < 0 ? TrendingDown : TrendingUp;
@@ -65,53 +40,100 @@ function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Prop
 
   function select(index: number) {
     if (index < start) setRange(Infinity);
-    setCursor(index);
+    setCursor(series[index].date);
   }
 
+  const second = aligned[index];
+  const fallback = other.rows[other.rows.length - 1];
+  const metrics = (
+    <>
+      {status ? (
+        <div role="status">
+          {status}
+          {!status.startsWith('Loading') && (
+            <>
+              <button onClick={retry}>Retry</button>
+              {comparison && fallback && (
+                <p>
+                  {comparison.name} · {displayDate(fallback.date, true)} ·{' '}
+                  {fallback.value?.toFixed(2)} kWh/m²/day. Swap stations to view this chart.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        reading && (
+          <>
+            <div className="metrics" aria-live="polite">
+              <div>
+                <div className="eyebrow">
+                  <Sun />
+                  {comparison ? network?.station.name : 'Solar irradiance'}
+                </div>
+                <div className="score">
+                  {reading.value?.toFixed(2) ?? '—'} <span>kWh/m²/day</span>
+                </div>
+              </div>
+              <div>
+                {comparison ? (
+                  <>
+                    <div className="eyebrow second">
+                      <Sun />
+                      {comparison.name}
+                    </div>
+                    <div className="score second">
+                      {second?.toFixed(2) ?? '—'} <span>kWh/m²/day</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="eyebrow">
+                      <Trend />
+                      7-day change
+                    </div>
+                    <div className="delta">
+                      {change ? percentText(change.percent) : 'Unavailable'}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+            {comparison && (
+              <div className="difference" role="status">
+                {other.status ? (
+                  <>
+                    {other.status}
+                    {!other.status.startsWith('Loading') && (
+                      <button onClick={other.retry}>Retry comparison</button>
+                    )}
+                  </>
+                ) : second == null || reading.value == null ? (
+                  'No matching reading for this date.'
+                ) : (
+                  <>
+                    {comparison.name} − {network?.station.name} ·{' '}
+                    <b>
+                      {second > reading.value ? '+' : ''}
+                      {(second - reading.value).toFixed(2)} kWh/m²/day
+                    </b>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="date">
+              <CalendarDays />
+              {isLatest ? 'Latest reading' : 'Selected reading'} · {displayDate(reading.date, true)}
+              <span>NASA POWER</span>
+            </div>
+          </>
+        )
+      )}
+    </>
+  );
   return (
     <>
-      <section className="hero">
-        {picker}
-        {status ? (
-          <div role="status">
-            {status}
-            {!status.startsWith('Loading') && (
-              <button onClick={() => retry(attempt + 1)}>Retry</button>
-            )}
-          </div>
-        ) : (
-          reading && (
-            <>
-              <div className="metrics" aria-live="polite">
-                <div>
-                  <div className="eyebrow">
-                    <Sun />
-                    Solar irradiance
-                  </div>
-                  <div className="score">
-                    {reading.value?.toFixed(2) ?? '—'} <span>kWh/m²/day</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="eyebrow">
-                    <Trend />
-                    7-day change
-                  </div>
-                  <div className="delta">
-                    {change ? percentText(change.percent) : 'Unavailable'}
-                  </div>
-                </div>
-              </div>
-              <div className="date">
-                <CalendarDays />
-                {isLatest ? 'Latest reading' : 'Selected reading'} ·{' '}
-                {displayDate(reading.date, true)}
-                <span>NASA POWER</span>
-              </div>
-            </>
-          )
-        )}
-      </section>
+      {network ? <Network network={network}>{metrics}</Network> : metrics}
       {!status && reading && (
         <>
           <div className="grid">
@@ -140,8 +162,23 @@ function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Prop
                   ))}
                 </div>
               </div>
-              <p className="units">Daily irradiance · kWh/m²/day</p>
+              <p className="units">
+                {comparison ? (
+                  <>
+                    <span className="legend">{network?.station.name}</span>
+                    <span className="legend second">{comparison.name}</span>kWh/m²/day
+                  </>
+                ) : (
+                  'Daily irradiance · kWh/m²/day'
+                )}
+              </p>
               <IrradianceGraph
+                primary={network?.station.name}
+                comparison={
+                  comparison && !other.status
+                    ? { name: comparison.name, values: aligned.slice(start) }
+                    : undefined
+                }
                 rows={series.slice(start)}
                 selected={index - start}
                 choose={(i) => select(i + start)}
@@ -171,6 +208,7 @@ function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Prop
               index={index}
               choose={select}
               fiction={fiction}
+              station={comparison ? network?.station.name : undefined}
             />
           </div>
           <details className="panel history">
@@ -178,6 +216,11 @@ function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Prop
               <Database />
               Daily readings <span>{series.length} days</span>
             </summary>
+            {comparison && (
+              <p className="units">
+                {network?.station.name} / {comparison.name} · kWh/m²/day
+              </p>
+            )}
             <div>
               {series
                 .map((row, i) => (
@@ -190,7 +233,10 @@ function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Prop
                     }}
                   >
                     {displayDate(row.date, true)}{' '}
-                    <span>{row.value?.toFixed(2) ?? '—'} kWh/m²/day</span>
+                    <span>
+                      {row.value?.toFixed(2) ?? '—'}{' '}
+                      {comparison ? ' / ' + (aligned[i]?.toFixed(2) ?? '—') : 'kWh/m²/day'}
+                    </span>
                   </button>
                 ))
                 .reverse()}

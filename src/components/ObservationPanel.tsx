@@ -3,6 +3,7 @@ import { Activity, BookOpen, ChevronRight, ShieldAlert, ShieldCheck } from 'luci
 import { containment, displayDate, percentText, Reading, weeklyChange } from '../solar';
 
 interface Props {
+  station?: string;
   rows: Reading[];
   start: number;
   index: number;
@@ -10,7 +11,7 @@ interface Props {
   fiction: boolean;
 }
 
-export default function ObservationPanel({ rows, start, index, choose, fiction }: Props) {
+export default function ObservationPanel({ station, rows, start, index, choose, fiction }: Props) {
   const comparison = useRef<HTMLDetailsElement>(null);
   const change = weeklyChange(rows, index);
   const state = containment(change?.percent);
@@ -28,6 +29,7 @@ export default function ObservationPanel({ rows, start, index, choose, fiction }
 
   return (
     <aside className="panel">
+      {station && <div className="eyebrow primaryName">{station} · Primary</div>}
       {fiction ? (
         <>
           <div className="heading">
