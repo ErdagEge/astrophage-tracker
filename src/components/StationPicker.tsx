@@ -1,15 +1,20 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ChevronDown, MapPin, X } from 'lucide-react';
-import { City, cityList } from '../cities';
+import { City, cityList, sameStation } from '../cities';
 import { geocodeCity } from '../services/geocodingService';
 
 export default function StationPicker({
   station,
   select,
+  exclude,
+  adding,
 }: {
   station: City;
+  exclude?: City;
+  adding?: boolean;
   select: (city: City) => void;
 }) {
+  const id = exclude ? 'comparison' : 'station';
   const dialog = useRef<HTMLDialogElement>(null);
   const lookup = useRef<AbortController | null>(null);
   const [message, setMessage] = useState('');
@@ -22,9 +27,13 @@ export default function StationPicker({
 
   function choose(city: City) {
     cancel();
+    if (exclude && sameStation(city, exclude)) {
+      setMessage('Choose a different location.');
+      return;
+    }
     dialog.current?.close();
     select(city);
-    requestAnimationFrame(() => document.getElementById('station')?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }));
   }
 
   async function search(event: FormEvent<HTMLFormElement>) {
@@ -49,20 +58,22 @@ export default function StationPicker({
   const { name, lat, lon } = station;
   return (
     <div className="station">
-      <button id="station" onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
+      <button id={id} onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
         <MapPin />
-        <b>{name}</b>
+        <b>{adding ? 'Compare city' : name}</b>
         <ChevronDown />
       </button>
-      <span>
-        {Math.abs(lat).toFixed(4)}°{lat < 0 ? 'S' : 'N'} &nbsp; {Math.abs(lon).toFixed(4)}°
-        {lon < 0 ? 'W' : 'E'}
-      </span>
+      {!adding && (
+        <span>
+          {Math.abs(lat).toFixed(4)}°{lat < 0 ? 'S' : 'N'} &nbsp; {Math.abs(lon).toFixed(4)}°
+          {lon < 0 ? 'W' : 'E'}
+        </span>
+      )}
       <dialog ref={dialog} onClose={cancel} aria-label="Choose location">
         <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
           <X />
         </button>
-        <h2>Choose location</h2>
+        <h2>{exclude ? 'Compare city' : 'Choose location'}</h2>
         {process.env.REACT_APP_OPENCAGE_KEY && (
           <form onSubmit={search}>
             <input
@@ -78,7 +89,12 @@ export default function StationPicker({
         <div role="status">{message}</div>
         <div className="presets">
           {cityList.map((city) => (
-            <button key={city.name} aria-pressed={city.name === name} onClick={() => choose(city)}>
+            <button
+              key={city.name}
+              disabled={!!exclude && sameStation(city, exclude)}
+              aria-pressed={!adding && sameStation(city, station)}
+              onClick={() => choose(city)}
+            >
               {city.name}
             </button>
           ))}
@@ -90,7 +106,7 @@ export default function StationPicker({
               event.preventDefault();
               const data = new FormData(event.currentTarget);
               choose({
-                name: 'Custom location',
+                name: String(data.get('lat')) + '°, ' + String(data.get('lon')) + '°',
                 lat: Number(data.get('lat')),
                 lon: Number(data.get('lon')),
               });
@@ -120,7 +136,7 @@ export default function StationPicker({
                 max="180"
               />
             </label>
-            <button>Track</button>
+            <button>{exclude ? 'Compare' : 'Track'}</button>
           </form>
         </details>
       </dialog>

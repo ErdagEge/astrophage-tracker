@@ -6,15 +6,17 @@ The responsive dashboard opens in Astrophage Mode with Istanbul selected. The lo
 
 For the next usability check, ask five first-time visitors to identify the observation date, read the change and distinguish the fictional status. Target four correct answers out of five for each task.
 
-## Second release · 3–5 developer days
+## Phase 4 · Implemented
 
-- Compare two stations on one shared date axis. Fetch the second city on demand, cache by coordinates and range, and keep each location’s failures independent. Use line styles as well as color. Show missing values explicitly.
-- Add a small station map only after comparison works. Each marker selects a location. Leave unmeasured areas blank. Keep the text picker fully functional.
+Earth network includes 20 station presets, a rotating globe, coordinate entry, two-city comparison and a shared daily chart. Marker lights indicate selectable locations, independent of data availability.
+
+## Phase 5 · Exploration
+
 - Add a replayable mission log. Selecting a log entry moves the chart cursor to that date. Support a shareable URL with station, date, range and simulation state. Exclude credentials and make sharing precise coordinates deliberate.
 
 ## Engineering follow-up
 
-Before public release, move any private geocoder credential behind a rate-limited endpoint. Add continuous integration for tests and production builds. Evaluate replacing react-scripts in a separate change because installation emitted deprecation warnings. Test route reloads, environment variables and chart rendering before switching. Defer a 3D globe, audio and particle effects until visitors can reliably read and compare the measurements.
+Before public release, move any private geocoder credential behind a rate-limited endpoint. Add continuous integration for tests and production builds. Evaluate replacing react-scripts in a separate change because installation emitted deprecation warnings. Test route reloads, environment variables and chart rendering before switching. Defer audio and particle effects until visitors can reliably read and compare the measurements.
 
 ## References and decisions
 

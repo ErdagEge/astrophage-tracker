@@ -71,3 +71,8 @@ export function displayDate(date: string, year = false) {
     timeZone: 'UTC',
   });
 }
+
+export function alignReadings(primary: Reading[], other: Reading[]) {
+  const byDay = new Map(other.map((row) => [row.date, row.value]));
+  return primary.map((row) => byDay.get(row.date) ?? null);
+}

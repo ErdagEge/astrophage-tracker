@@ -97,3 +97,26 @@ it('keeps the selected date and full baseline across modes and chart ranges', as
   expect(screen.getByText('-50.00%', { selector: '.delta' })).toBeTruthy();
   expect(mockedFetch).toHaveBeenCalledTimes(1);
 });
+
+it('retries only the failed comparison and keeps the primary chart visible', async () => {
+  mockedFetch.mockClear();
+  const data = (value: number) => ({
+    properties: { parameter: { ALLSKY_SFC_SW_DWN: { 20240109: value } } },
+  });
+  mockedFetch
+    .mockResolvedValueOnce(data(2))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(data(5));
+  const network = {
+    station: { name: 'First', lat: 1, lon: 2 },
+    comparison: { name: 'Second', lat: 3, lon: 4 },
+    track: jest.fn(),
+    compare: jest.fn(),
+  };
+  render(<SolarMetricsPanel latitude={1} longitude={2} network={network} />);
+  const retry = await screen.findByText('Retry comparison');
+  expect(screen.getByTestId('mock-line-chart')).toBeTruthy();
+  fireEvent.click(retry);
+  await screen.findByText('+3.00 kWh/m²/day');
+  expect(mockedFetch.mock.calls.map((args) => args[0])).toEqual([1, 3, 3]);
+});

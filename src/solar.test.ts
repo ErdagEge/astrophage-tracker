@@ -1,4 +1,4 @@
-import { containment, dailySeries, requestRange, weeklyChange } from './solar';
+import { alignReadings, containment, dailySeries, requestRange, weeklyChange } from './solar';
 
 test('clamps a three-month range at leap day in UTC', () => {
   expect(requestRange(new Date('2024-06-03T02:00:00Z'))).toEqual({
@@ -29,4 +29,10 @@ test.each([
 ] as const)('uses the correct inclusive threshold at %s', (value, label) => {
   const change = weeklyChange(dailySeries({ 20240101: 10, 20240108: value }));
   expect(containment(change?.percent).label).toBe(label);
+});
+
+test('city overlays match calendar dates and distinguish gaps from zero energy', () => {
+  const first = dailySeries({ 20240101: 2, 20240104: 3 });
+  const second = dailySeries({ 20240102: 0, 20240104: 1, 20240105: 4 });
+  expect(alignReadings(first, second)).toEqual([null, 0, null, 1]);
 });
