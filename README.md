@@ -8,11 +8,11 @@ Inspired by *Project Hail Mary*, **Astrophage Tracker** visualizes solar irradia
 
 ## 🚀 Features
 
-- 🔭 Daily solar irradiance data from NASA POWER API
-- 📉 Glowing graph panel to visualize daily energy levels
-- 🛑 Astrophage containment warnings based on week-over-week energy drops
-- 🌍 Manual coordinate input for global tracking
-- 🧬 Fictional sci-fi overlay built on real scientific data
+- **Astrophage Mode** opens on Istanbul. Select a mission report to inspect the two readings behind a fictional alert.
+- **Science Mode** shows range statistics and coverage. Switching modes preserves the station and selected date.
+- Choose 7D, 30D or 3M, then tap the plot or use the arrow keys, Home and End. The outlined dot marks the comparison day when visible.
+- Select the station to use a preset, enter coordinates or search by city with an OpenCage key.
+- The solar panorama is AI-generated artwork. Measurements come from NASA POWER.
 
 ---
 

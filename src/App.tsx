@@ -1,93 +1,87 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Atom, Biohazard, CircleHelp, X } from 'lucide-react';
+import '@fontsource-variable/space-grotesk/index.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
 import './App.css';
 import SolarMetricsPanel from './components/SolarMetricsPanel';
-import CityButtonPanel from './components/CityButtonPanel';
-import { geocodeCity } from './services/geocodingService';
+import StationPicker from './components/StationPicker';
 import { cityList } from './cities';
 
-function App() {
-  const [target, setTarget] = useState({ lat: 40, lon: 29, revision: 0 });
-  const [latitude, setLatitude] = useState(String(target.lat));
-  const [longitude, setLongitude] = useState(String(target.lon));
-  const [city, setCity] = useState('');
-  const [message, setMessage] = useState('');
-  const lookup = useRef<AbortController | null>(null);
-
-  useEffect(() => () => lookup.current?.abort(), []);
-
-  function cancelLookup() {
-    lookup.current?.abort();
-    setMessage('');
-  }
-
-  function track(lat: number, lon: number) {
-    cancelLookup();
-    setLatitude(String(lat));
-    setLongitude(String(lon));
-    setCity('');
-    setTarget(previous => ({ lat, lon, revision: previous.revision + 1 }));
-  }
-
-  async function search(event: FormEvent) {
-    event.preventDefault();
-    cancelLookup();
-    const controller = new AbortController();
-    lookup.current = controller;
-    setMessage('Looking up city…');
-    try {
-      const result = await geocodeCity(city.trim(), controller.signal);
-      if (controller.signal.aborted) return;
-      if (result) track(result.lat, result.lon);
-      else setMessage('City not found. Try adding a country.');
-    } catch {
-      if (!controller.signal.aborted) setMessage('City search unavailable. Use coordinates or a preset.');
-    }
-  }
-
-  return (
-    <main className="App">
-      <h1>Astrophage Tracker</h1>
-      <section className="city-search-section" aria-label="Location">
-        <form className="form-row" onSubmit={search}>
-          <label>
-            Search by city
-            <input value={city} onChange={event => {
-              cancelLookup();
-              setCity(event.target.value);
-            }} />
-          </label>
-          <button disabled={!city.trim()}>Go</button>
-        </form>
-        <div role="status">{message}</div>
-        <form className="form-row" onSubmit={event => {
-          event.preventDefault();
-          track(Number(latitude), Number(longitude));
-        }}>
-          <label>
-            Latitude
-            <input type="number" required min="-90" max="90" step="any"
-              value={latitude} onChange={event => {
-                cancelLookup();
-                setLatitude(event.target.value);
-              }} />
-          </label>
-          <label>
-            Longitude
-            <input type="number" required min="-180" max="180" step="any"
-              value={longitude} onChange={event => {
-                cancelLookup();
-                setLongitude(event.target.value);
-              }} />
-          </label>
-          <button>Track</button>
-        </form>
-        <CityButtonPanel cities={cityList} onCityClick={track} />
-      </section>
-      <section className="metrics-panel-section">
-        <SolarMetricsPanel key={target.revision} latitude={target.lat} longitude={target.lon} />
-      </section>
-    </main>
-  );
+function Clock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <time className="clock">{now.toISOString().slice(11, 19)} UTC</time>;
 }
 
-export default App;
+export default function App() {
+  const [station, setStation] = useState(cityList.find((city) => city.name === 'Istanbul')!);
+  const [fiction, setFiction] = useState(true);
+  const help = useRef<HTMLDialogElement>(null);
+
+  return (
+    <div className={fiction ? 'mission' : 'science'}>
+      <header>
+        <div className="wrap bar">
+          <h1>
+            <img src="/solar.svg" alt="" width="42" />
+            Astrophage <span>Tracker</span>
+          </h1>
+          <div className="switch" aria-label="Dashboard mode" role="group">
+            <button aria-pressed={!fiction} onClick={() => setFiction(false)}>
+              <Atom /> Science Mode
+            </button>
+            <button aria-pressed={fiction} onClick={() => setFiction(true)}>
+              <Biohazard /> Astrophage Mode
+            </button>
+          </div>
+          <div className="tools">
+            <Clock />
+            <button aria-label="About this tracker" onClick={() => help.current?.showModal()}>
+              <CircleHelp />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        <SolarMetricsPanel
+          key={JSON.stringify(station)}
+          latitude={station.lat}
+          longitude={station.lon}
+          fiction={fiction}
+          picker={<StationPicker station={station} select={setStation} />}
+        />
+        <footer>
+          <a href="https://power.larc.nasa.gov/">NASA POWER ↗</a> · Daily surface solar energy{' '}
+          <span>Solar illustration · AI generated</span>
+        </footer>
+      </main>
+      <dialog ref={help} aria-label="About this tracker">
+        <button className="close" aria-label="Close" onClick={() => help.current?.close()}>
+          <X />
+        </button>
+        <h2>About the tracker</h2>
+        <p>
+          NASA POWER provides daily solar energy reaching a horizontal surface at your location. We
+          request three months ending three days ago. Publication can take longer. The UTC clock
+          shows current time, independent of the observation date.
+        </p>
+        <p>
+          Select a point or use the arrow keys on the chart to compare it with exactly seven days
+          earlier. A missing reading or zero baseline prevents comparison.
+        </p>
+        <p>
+          Science Mode shows measurements only. Astrophage Mode adds a fictional simulation inspired
+          by Project Hail Mary. Drops of 2%, 5% and 10% trigger minor anomaly, containment weakening
+          and containment failure respectively.
+        </p>
+        <p>
+          Clouds and seasons affect local readings. These changes do not establish that the Sun is
+          dimming.
+        </p>
+      </dialog>
+    </div>
+  );
+}
