@@ -1,3 +1,4 @@
+import WaveLayer, { Frame } from './WaveLayer';
 import { useRef, useState } from 'react';
 import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
@@ -15,13 +16,14 @@ const position = (city: City): Point => [city.lon, city.lat];
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(n, limit));
 
 interface Props {
+  frame?: Frame;
   station: City;
   comparison?: City;
   track: (city: City) => void;
   compare: (city: City) => void;
 }
 
-export default function Earth({ station, comparison, track, compare }: Props) {
+export default function Earth({ frame, station, comparison, track, compare }: Props) {
   const home = comparison
     ? geoInterpolate(position(station), position(comparison))(0.5)
     : position(station);
@@ -135,6 +137,7 @@ export default function Earth({ station, comparison, track, compare }: Props) {
             fill="none"
           />
           <circle cx="250" cy="195" r={radius} fill="url(#air)" />
+          {frame && frame.waves.length > 0 && <WaveLayer frame={frame} projection={projection} />}
           {comparison && (
             <path
               d={path({ type: 'LineString', coordinates: routes }) ?? ''}

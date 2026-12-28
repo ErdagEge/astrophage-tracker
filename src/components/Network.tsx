@@ -1,3 +1,4 @@
+import { Frame } from './WaveLayer';
 import { ArrowLeftRight, X, Globe2 } from 'lucide-react';
 import { City } from '../cities';
 import Earth from './Earth';
@@ -12,9 +13,11 @@ export interface NetworkProps {
 
 export default function Network({
   network,
+  frame,
   children,
 }: {
   network: NetworkProps;
+  frame?: Frame;
   children: React.ReactNode;
 }) {
   const { station, comparison, track, compare } = network;
@@ -47,7 +50,7 @@ export default function Network({
         </div>
         {children}
       </div>
-      <Earth key={JSON.stringify([station, comparison])} {...network} />
+      <Earth frame={frame} key={JSON.stringify([station, comparison])} {...network} />
     </section>
   );
 }

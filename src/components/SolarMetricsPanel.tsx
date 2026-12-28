@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import Replay from './Replay';
+import { Session } from '../session';
+import { wavesFor } from '../replay';
+import { useEffect, useState } from 'react';
 import { useReadings } from '../useReadings';
 import Network, { NetworkProps } from './Network';
 
@@ -20,16 +23,25 @@ interface Props {
   latitude: number;
   longitude: number;
   network?: NetworkProps;
+  shared?: Session;
   fiction?: boolean;
 }
 
-function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Props) {
-  const { rows: series, status, retry } = useReadings(latitude, longitude);
+function SolarMetricsPanel({ shared, latitude, longitude, network, fiction = true }: Props) {
+  const {
+    rows: series,
+    status,
+    retry,
+    start: windowStart,
+  } = useReadings(latitude, longitude, shared?.window);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(shared?.speed ?? 1);
+  const duration = 1000 / speed;
   const comparison = network?.comparison;
-  const other = useReadings(comparison?.lat, comparison?.lon);
+  const other = useReadings(comparison?.lat, comparison?.lon, shared?.window);
   const aligned = alignReadings(series, other.rows);
-  const [range, setRange] = useState(30);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [range, setRange] = useState(shared?.range ?? 30);
+  const [cursor, setCursor] = useState<string | null>(shared?.date ?? null);
   const start = Math.max(0, series.length - range);
   const selected = series.findIndex((row) => row.date === cursor);
   const index = selected >= start ? selected : series.length - 1;
@@ -38,7 +50,28 @@ function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Pro
   const Trend = change && change.percent < 0 ? TrendingDown : TrendingUp;
   const isLatest = index === series.length - 1;
 
+  const waves =
+    fiction && network && reading
+      ? [
+          ...wavesFor(network.station, series, reading.date),
+          ...(comparison ? wavesFor(comparison, other.rows, reading.date) : []),
+        ]
+      : [];
+  useEffect(() => {
+    setPlaying(false);
+  }, [latitude, longitude, comparison?.lat, comparison?.lon]);
+  useEffect(() => {
+    if (!playing) return;
+    if (isLatest || !reading) {
+      setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setCursor(series[index + 1].date), duration);
+    return () => window.clearTimeout(timer);
+  }, [playing, series, index, isLatest, reading, duration]);
+
   function select(index: number) {
+    setPlaying(false);
     if (index < start) setRange(Infinity);
     setCursor(series[index].date);
   }
@@ -65,7 +98,7 @@ function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Pro
       ) : (
         reading && (
           <>
-            <div className="metrics" aria-live="polite">
+            <div className="metrics" aria-live={playing ? 'off' : 'polite'}>
               <div>
                 <div className="eyebrow">
                   <Sun />
@@ -100,7 +133,7 @@ function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Pro
               </div>
             </div>
             {comparison && (
-              <div className="difference" role="status">
+              <div className="difference" aria-live={playing ? 'off' : 'polite'}>
                 {other.status ? (
                   <>
                     {other.status}
@@ -133,9 +166,45 @@ function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Pro
   );
   return (
     <>
-      {network ? <Network network={network}>{metrics}</Network> : metrics}
+      {network ? (
+        <Network
+          network={network}
+          frame={reading && fiction ? { waves, playing, duration, date: reading.date } : undefined}
+        >
+          {metrics}
+        </Network>
+      ) : (
+        metrics
+      )}
       {!status && reading && (
         <>
+          {network && (
+            <Replay
+              rows={series}
+              start={start}
+              index={index}
+              playing={playing}
+              setPlaying={setPlaying}
+              choose={select}
+              setSpeed={setSpeed}
+              count={waves.length}
+              session={{
+                station: network.station,
+                comparison,
+                fiction,
+                range,
+                speed,
+                date: reading.date,
+                window: {
+                  start: windowStart,
+                  end: series[series.length - 1].date.replace(/-/g, ''),
+                },
+              }}
+            />
+          )}
+          {cursor && selected < 0 && (
+            <p role="status">Selected day unavailable. Showing the latest available reading.</p>
+          )}
           <div className="grid">
             <section className="panel chart">
               <div className="heading">
@@ -153,6 +222,7 @@ function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Pro
                       key={label}
                       aria-pressed={range === n}
                       onClick={() => {
+                        setPlaying(false);
                         setRange(Number(n));
                         if (index < series.length - Number(n)) setCursor(null);
                       }}
@@ -196,7 +266,7 @@ function SolarMetricsPanel({ latitude, longitude, network, fiction = true }: Pro
                 <button disabled={isLatest} aria-label="Next day" onClick={() => select(index + 1)}>
                   <ChevronRight />
                 </button>
-                <button disabled={isLatest} onClick={() => setCursor(null)}>
+                <button disabled={isLatest} onClick={() => select(series.length - 1)}>
                   Latest
                 </button>
                 <span>{reading.value?.toFixed(2) ?? '—'} kWh/m²/day</span>

@@ -7,10 +7,10 @@ interface Result {
   rows: Reading[];
   status: string;
 }
-export function useReadings(lat?: number, lon?: number) {
+export function useReadings(lat?: number, lon?: number, period?: ReturnType<typeof requestRange>) {
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
-  const { start, end } = requestRange(new Date());
+  const { start, end } = period ?? requestRange(new Date());
   const key = [lat, lon, start, end, attempt].join('/');
   useEffect(() => {
     if (lat === undefined || lon === undefined) {
@@ -37,6 +37,8 @@ export function useReadings(lat?: number, lon?: number) {
   }, [lat, lon, start, end, key]);
   const current = result?.key === key ? result : undefined;
   return {
+    start,
+    end,
     rows: current?.rows ?? [],
     status: current?.status ?? 'Loading NASA POWER data…',
     retry: () => setAttempt((n) => n + 1),

@@ -1,3 +1,4 @@
+import { parseSession } from './session';
 import { useEffect, useRef, useState } from 'react';
 import { Atom, Biohazard, CircleHelp, X } from 'lucide-react';
 import '@fontsource-variable/space-grotesk/index.css';
@@ -16,13 +17,27 @@ function Clock() {
 }
 
 export default function App() {
-  const [station, setStation] = useState(cityList.find((city) => city.name === 'Istanbul')!);
-  const [comparison, compare] = useState<City>();
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const update = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  return <Dashboard key={hash} hash={hash} />;
+}
+
+function Dashboard({ hash }: { hash: string }) {
+  const [shared] = useState(() => parseSession(hash));
+
+  const [station, setStation] = useState(
+    shared?.station ?? cityList.find((city) => city.name === 'Istanbul')!,
+  );
+  const [comparison, compare] = useState<City | undefined>(shared?.comparison);
   function track(city: City) {
     if (comparison && sameStation(city, comparison)) compare(station);
     setStation(city);
   }
-  const [fiction, setFiction] = useState(true);
+  const [fiction, setFiction] = useState(shared?.fiction ?? true);
   const help = useRef<HTMLDialogElement>(null);
 
   return (
@@ -50,7 +65,16 @@ export default function App() {
         </div>
       </header>
       <main className="wrap">
+        {hash.startsWith('#mission=') && (
+          <div className="archive">
+            {shared
+              ? 'Shared session · Historical window'
+              : 'Invalid session link · Showing current data'}
+            <a href={window.location.pathname}>Open current dashboard</a>
+          </div>
+        )}
         <SolarMetricsPanel
+          shared={shared}
           latitude={station.lat}
           longitude={station.lon}
           fiction={fiction}
@@ -80,6 +104,12 @@ export default function App() {
           station or compare it against the primary station. The dashed trace follows the second
           city on the primary station’s calendar. Each location uses its local solar day. The
           mission log and summary describe the primary station.
+        </p>
+        <p>
+          Mission replay advances one calendar day at a time. At each selected station, a drop of at
+          least 2% compared with seven days earlier launches a fictional ring. Rings expand by 25
+          degrees per day and fade after five days. They do not measure conditions at other
+          locations. Science Mode hides this effect.
         </p>
         <p>
           Science Mode shows measurements only. Astrophage Mode adds a fictional simulation inspired

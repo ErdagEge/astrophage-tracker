@@ -22,6 +22,7 @@ export default function ObservationPanel({ station, rows, start, index, choose, 
     .map((row) => row.value)
     .filter((n): n is number => n !== null);
   const events = rows
+    .slice(0, index + 1)
     .map((row, i) => ({ ...row, i, delta: weeklyChange(rows, i)?.percent }))
     .reverse()
     .filter((event) => event.delta !== undefined)
