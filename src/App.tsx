@@ -1,171 +1,92 @@
-import React, { useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import './App.css';
 import SolarMetricsPanel from './components/SolarMetricsPanel';
 import CityButtonPanel from './components/CityButtonPanel';
 import { geocodeCity } from './services/geocodingService';
 import { cityList } from './cities';
 
-
-/**
- * The main application component.
- * It holds the state for the selected location (latitude, longitude) and renders
- * the search form, the solar metrics panel, and the list of predefined cities.
- */
 function App() {
-  // Current selected coordinates used for fetching data
-  const [latitude, setLatitude] = useState(40);
-  const [longitude, setLongitude] = useState(29);
-
-  // Input field states
-  const [latitudeInput, setLatitudeInput] = useState('40');
-  const [longitudeInput, setLongitudeInput] = useState('29');
-
-  // Error messages for validation
-  const [latError, setLatError] = useState('');
-  const [lonError, setLonError] = useState('');
-
-  // Trigger to force refresh of the solar metrics panel
-  const [refreshIndex, setRefreshIndex] = useState(0);
-
-  // City search state
+  const [target, setTarget] = useState({ lat: 40, lon: 29, revision: 0 });
+  const [latitude, setLatitude] = useState(String(target.lat));
+  const [longitude, setLongitude] = useState(String(target.lon));
   const [city, setCity] = useState('');
-  const [cityError, setCityError] = useState('');
-  const [cities] = useState(cityList);
+  const [message, setMessage] = useState('');
+  const lookup = useRef<AbortController | null>(null);
+
+  useEffect(() => () => lookup.current?.abort(), []);
+
+  function cancelLookup() {
+    lookup.current?.abort();
+    setMessage('');
+  }
+
+  function track(lat: number, lon: number) {
+    cancelLookup();
+    setLatitude(String(lat));
+    setLongitude(String(lon));
+    setCity('');
+    setTarget(previous => ({ lat, lon, revision: previous.revision + 1 }));
+  }
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    cancelLookup();
+    const controller = new AbortController();
+    lookup.current = controller;
+    setMessage('Looking up city…');
+    try {
+      const result = await geocodeCity(city.trim(), controller.signal);
+      if (controller.signal.aborted) return;
+      if (result) track(result.lat, result.lon);
+      else setMessage('City not found. Try adding a country.');
+    } catch {
+      if (!controller.signal.aborted) setMessage('City search unavailable. Use coordinates or a preset.');
+    }
+  }
 
   return (
-    <div className="App">
+    <main className="App">
       <h1>Astrophage Tracker</h1>
-
-
-      <section className="city-search-section">
-        <div className="search-form-container">
-          <form className="search-form" onSubmit={(e) => e.preventDefault()}>
-            <div className="form-row">
-              <label>
-                Search by City:
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                />
-              </label>
-              <button
-                onClick={async (e) => {
-                  e.preventDefault();
-                  // Geocode the entered city name
-                  const result = await geocodeCity(city);
-                  if (result) {
-                    setLatitude(result.lat);
-                    setLongitude(result.lon);
-                    setLatitudeInput(result.lat.toFixed(2));
-                    setLongitudeInput(result.lon.toFixed(2));
-                    setCityError('');
-                    // Trigger a refresh
-                    setRefreshIndex((prev) => prev + 1);
-                  } else {
-                    setCityError('City not found');
-                  }
-                }}
-                style={{
-                  backgroundColor: 'var(--accent-color)',
-                  border: 'none',
-                  padding: '0.3rem 0.8rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Go
-              </button>
-              {cityError && <p style={{ color: 'red' }}>{cityError}</p>}
-            </div>
-
-            <div className="form-row">
-              <label>
-                Lat:
-                <input
-                  type="number"
-                  value={latitudeInput}
-                  step="0.1"
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setLatitudeInput(value);
-                    const parsed = parseFloat(value);
-                    if (value === '' || isNaN(parsed)) {
-                      setLatError('Please enter a valid number');
-                    } else if (parsed < -90 || parsed > 90) {
-                      setLatError('Latitude must be between -90 and 90');
-                    } else {
-                      setLatError('');
-                      setLatitude(parsed);
-                    }
-                  }}
-                />
-                {latError && (
-                  <span style={{ color: 'red', marginLeft: '0.5rem' }}>{latError}</span>
-                )}
-              </label>
-              <label>
-                Lon:
-                <input
-                  type="number"
-                  value={longitudeInput}
-                  step="0.1"
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setLongitudeInput(value);
-                    const parsed = parseFloat(value);
-                    if (value === '' || isNaN(parsed)) {
-                      setLonError('Please enter a valid number');
-                    } else if (parsed < -180 || parsed > 180) {
-                      setLonError('Longitude must be between -180 and 180');
-                    } else {
-                      setLonError('');
-                      setLongitude(parsed);
-                    }
-                  }}
-                />
-                {lonError && (
-                  <span style={{ color: 'red', marginLeft: '0.5rem' }}>{lonError}</span>
-                )}
-              </label>
-              <button
-                onClick={() => setRefreshIndex((prev) => prev + 1)}
-                disabled={latError !== '' || lonError !== ''}
-                style={{
-                  backgroundColor: 'var(--accent-color)',
-                  border: 'none',
-                  padding: '0.5rem 1rem',
-                  cursor:
-                    latError !== '' || lonError !== '' ? 'not-allowed' : 'pointer',
-                  opacity: latError !== '' || lonError !== '' ? 0.5 : 1,
-                }}
-              >
-                Track
-              </button>
-            </div>
-          </form>
-        </div>
+      <section className="city-search-section" aria-label="Location">
+        <form className="form-row" onSubmit={search}>
+          <label>
+            Search by city
+            <input value={city} onChange={event => {
+              cancelLookup();
+              setCity(event.target.value);
+            }} />
+          </label>
+          <button disabled={!city.trim()}>Go</button>
+        </form>
+        <div role="status">{message}</div>
+        <form className="form-row" onSubmit={event => {
+          event.preventDefault();
+          track(Number(latitude), Number(longitude));
+        }}>
+          <label>
+            Latitude
+            <input type="number" required min="-90" max="90" step="any"
+              value={latitude} onChange={event => {
+                cancelLookup();
+                setLatitude(event.target.value);
+              }} />
+          </label>
+          <label>
+            Longitude
+            <input type="number" required min="-180" max="180" step="any"
+              value={longitude} onChange={event => {
+                cancelLookup();
+                setLongitude(event.target.value);
+              }} />
+          </label>
+          <button>Track</button>
+        </form>
+        <CityButtonPanel cities={cityList} onCityClick={track} />
       </section>
-
       <section className="metrics-panel-section">
-        <SolarMetricsPanel
-          latitude={latitude}
-          longitude={longitude}
-          refreshTrigger={refreshIndex}
-          theme="dark"
-        />
+        <SolarMetricsPanel key={target.revision} latitude={target.lat} longitude={target.lon} />
       </section>
-
-      <CityButtonPanel
-        cities={cities}
-        onCityClick={(lat, lon) => {
-          setLatitude(lat);
-          setLongitude(lon);
-          setLatitudeInput(lat.toFixed(2));
-          setLongitudeInput(lon.toFixed(2));
-          setRefreshIndex((prev) => prev + 1);
-        }}
-      />
-    </div>
+    </main>
   );
 }
 

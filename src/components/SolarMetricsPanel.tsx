@@ -1,103 +1,59 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchSolarIrradiance } from '../services/nasaPowerService';
+import { dailySeries, Reading, requestRange } from '../solar';
 import IrradianceGraph from './IrradianceGraph';
 import AstrophageWarningPanel from './AstrophageWarningPanel';
 
-export interface SolarMetricsPanelProps {
+interface Props {
   latitude: number;
   longitude: number;
-  refreshTrigger: number;
-  theme: 'light' | 'dark';
 }
 
-/**
- * Main panel component that fetches and displays solar irradiance metrics.
- * It manages the data fetching state and renders the warning panel, data list, and graph.
- */
-function SolarMetricsPanel({
-  latitude,
-  longitude,
-  refreshTrigger,
-  theme,
-}: SolarMetricsPanelProps) {
-  // State for storing irradiance values
-  const [irradianceData, setIrradianceData] = useState<number[]>([]);
-  // State for storing formatted dates corresponding to the data
-  const [dates, setDates] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+function SolarMetricsPanel({ latitude, longitude }: Props) {
+  const [series, setSeries] = useState<Reading[]>([]);
+  const [status, setStatus] = useState('Loading NASA POWER data…');
 
-  // Fetch data whenever latitude, longitude, or refreshTrigger changes
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      const today = new Date();
-      today.setDate(today.getDate() - 3); // buffer for latest data, as API might not have yesterday's data yet
-      const pastDate = new Date(today);
-      pastDate.setMonth(today.getMonth() - 3); // Fetch data for the last 3 months
+    const { start, end } = requestRange(new Date());
+    const controller = new AbortController();
+    const { signal } = controller;
 
+    setStatus('Loading NASA POWER data…');
+    fetchSolarIrradiance(latitude, longitude, start, end, signal)
+      .then(data => {
+        if (signal.aborted) return;
+        const readings = dailySeries(data.properties.parameter.ALLSKY_SFC_SW_DWN);
+        setSeries(readings);
+        setStatus(readings.length ? '' : 'No readings available for this period.');
+      })
+      .catch(() => {
+        if (!signal.aborted) setStatus('Could not load NASA POWER data. Press Track to retry.');
+      });
+    return () => controller.abort();
+  }, [latitude, longitude]);
 
-      const format = (date: Date) =>
-        date.toISOString().split('T')[0].replace(/-/g, '');
-
-      try {
-        const data = await fetchSolarIrradiance(
-          latitude,
-          longitude,
-          format(pastDate),
-          format(today)
-        );
-
-        const irradianceMap = data.properties.parameter.ALLSKY_SFC_SW_DWN;
-
-        // Filter out invalid values (usually -999 for missing data)
-        const filtered = Object.entries(irradianceMap).filter(([, value]) => value > -900);
-
-        const formatDisplayDate = (raw: string) => {
-          const year = raw.slice(0, 4);
-          const month = raw.slice(4, 6);
-          const day = raw.slice(6, 8);
-          return `${day}-${month}-${year}`;
-        };
-
-        setDates(filtered.map(([key]) => formatDisplayDate(key)));
-        setIrradianceData(filtered.map(([, value]) => value));
-
-      } catch (err) {
-        setError('Could not load data.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, [latitude, longitude, refreshTrigger]);
-
+  const latest = series[series.length - 1];
   return (
     <div>
-      <h2>Solar Irradiance (kWh/m²/day)</h2>
-      {loading ? (
-        <p>Loading data...</p>
-      ) : (
+      <h2>Solar Irradiance</h2>
+      <p>NASA POWER · {latitude}°, {longitude}°</p>
+      {status ? <p role="status">{status}</p> : latest && (
         <>
-          <AstrophageWarningPanel data={irradianceData} dates={dates} />
-          {error && <p>{error}</p>}
-          {!error && irradianceData.length > 0 && (
-            <div className="scroll-container">
-            <ul>
-              {dates.map((date, idx) => (
-                <li key={date}>
-                  <strong>{date}:</strong> {irradianceData[idx].toFixed(2)}
-                </li>
+          <p>Latest daily reading · {latest.date} · <strong>{latest.value?.toFixed(2)} kWh/m²/day</strong></p>
+          <AstrophageWarningPanel series={series} />
+          <IrradianceGraph labels={series.map(row => row.date)} data={series.map(row => row.value)} />
+          <details>
+            <summary>Daily readings (kWh/m²/day)</summary>
+            <ul className="scroll-container" tabIndex={0}>
+              {series.slice().reverse().map(({ date, value }) => (
+                <li key={date}>{date} · {value?.toFixed(2) ?? 'Unavailable'}</li>
               ))}
             </ul>
-            </div>
-          )}
-          <IrradianceGraph labels={dates} data={irradianceData} theme={theme} />
+          </details>
         </>
       )}
     </div>
   );
-};
+}
 
 export default SolarMetricsPanel;

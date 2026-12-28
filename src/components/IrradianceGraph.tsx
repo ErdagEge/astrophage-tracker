@@ -16,15 +16,14 @@ ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement, Tooltip,
 
 interface Props {
   labels: string[];
-  data: number[];
-  theme: 'light' | 'dark';
+  data: (number | null)[];
 }
 
 /**
  * Renders a line chart displaying solar irradiance data over time.
  * Uses Chart.js for rendering and adapts colors based on CSS variables.
  */
-const IrradianceGraph: React.FC<Props> = ({ labels, data, theme }) => {
+const IrradianceGraph: React.FC<Props> = ({ labels, data }) => {
   // Retrieve CSS variables for consistent theming
   const styles = getComputedStyle(document.body);
   const accent = styles.getPropertyValue('--accent-color').trim();
@@ -39,7 +38,7 @@ const IrradianceGraph: React.FC<Props> = ({ labels, data, theme }) => {
         data,
         borderColor: accent,
         backgroundColor: accentLight,
-        tension: 0.3,
+        tension: 0,
         pointRadius: 3,
         pointBackgroundColor: accent,
       },
@@ -68,7 +67,7 @@ const IrradianceGraph: React.FC<Props> = ({ labels, data, theme }) => {
 
   return (
     <div style={{ width: '100%', maxWidth: '900px', height: '400px', margin: '0 auto' }}>
-      <Line key={theme} data={chartData} options={options} />
+      <Line aria-label="Daily solar irradiance. Values are listed below." data={chartData} options={options} />
     </div>
   );
 };

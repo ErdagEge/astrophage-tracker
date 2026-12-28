@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import SolarMetricsPanel from './SolarMetricsPanel';
 import * as nasaService from '../services/nasaPowerService';
 
@@ -16,7 +16,7 @@ describe('SolarMetricsPanel date range', () => {
     jest.useFakeTimers().setSystemTime(new Date('2024-01-02T00:00:00Z'));
     mockedFetch.mockResolvedValue({
       properties: { parameter: { ALLSKY_SFC_SW_DWN: {} } }
-    } as any);
+    });
   });
 
   afterEach(() => {
@@ -29,8 +29,6 @@ describe('SolarMetricsPanel date range', () => {
       <SolarMetricsPanel
         latitude={1}
         longitude={2}
-        refreshTrigger={0}
-        theme="dark"
       />
     );
 
@@ -42,7 +40,36 @@ describe('SolarMetricsPanel date range', () => {
       1,
       2,
       '20230930',
-      '20231230'
+      '20231230', expect.any(AbortSignal)
     );
   });
+});
+
+it('clears obsolete warnings after failure and recovers on retry', async () => {
+  const readings = { properties: { parameter: { ALLSKY_SFC_SW_DWN: { 20240101: 4, 20240108: 2 } } } };
+  mockedFetch.mockResolvedValueOnce(readings)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(readings);
+
+  const { rerender } = render(<SolarMetricsPanel latitude={1} longitude={2} />);
+  await screen.findByText(/Containment failure/);
+  rerender(<SolarMetricsPanel latitude={3} longitude={4} />);
+  await screen.findByText(/Could not load/);
+  expect(screen.queryByText(/Containment failure/)).toBeNull();
+  expect(screen.queryByTestId('mock-line-chart')).toBeNull();
+  rerender(<SolarMetricsPanel latitude={5} longitude={6} />);
+  await screen.findByTestId('mock-line-chart');
+  expect(screen.queryByText(/Could not load/)).toBeNull();
+});
+
+it('cancels the previous request and handles empty data', async () => {
+  mockedFetch.mockClear();
+  mockedFetch.mockImplementationOnce(() => new Promise(() => {}))
+    .mockResolvedValueOnce({ properties: { parameter: { ALLSKY_SFC_SW_DWN: {} } } });
+  const { rerender } = render(<SolarMetricsPanel latitude={1} longitude={2} />);
+  const signal = mockedFetch.mock.calls[0][4];
+  rerender(<SolarMetricsPanel latitude={3} longitude={4} />);
+  expect(signal.aborted).toBe(true);
+  await screen.findByText(/No readings/);
+  expect(screen.queryByTestId('mock-line-chart')).toBeNull();
 });

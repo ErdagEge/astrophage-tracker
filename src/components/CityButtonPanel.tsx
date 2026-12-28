@@ -18,8 +18,6 @@ const CityButtonPanel: React.FC<Props> = ({ cities, onCityClick }) => {
                 <button
                     key={city.name}
                     onClick={() => onCityClick(city.lat, city.lon)}
-                    aria-label={`${city.name} irradiance ${city.irradiance ?? 'unknown'}`}
-                    title={`${city.name}: ${city.irradiance ?? 'N/A'} kWh/m²/day`}
                 >
                     {city.name}
                 </button>
