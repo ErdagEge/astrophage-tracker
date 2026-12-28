@@ -2,17 +2,17 @@
 
 A sci-fi-inspired solar monitoring dashboard powered by real NASA data.
 
-Inspired by *Project Hail Mary*, **Astrophage Tracker** visualizes solar irradiance data across Earth and simulates the fictional energy-draining effects of "Astrophage." The dashboard fetches daily irradiance metrics from the NASA POWER API, plots interactive charts, and displays warning levels based on real-time energy fluctuations.
+Inspired by *Project Hail Mary*, **Astrophage Tracker** visualizes solar irradiance data across Earth and simulates the fictional energy-draining effects of "Astrophage." The dashboard fetches daily irradiance metrics from the NASA POWER API, plots interactive charts, and displays warning levels based on changes between daily readings seven calendar days apart.
 
 ---
 
 ## 🚀 Features
 
-- 🔭 Live solar irradiance data from NASA POWER API
-- 📉 Glowing graph panel to visualize daily energy levels
-- 🛑 Astrophage containment warnings based on week-over-week energy drops
-- 🌍 Manual coordinate input for global tracking
-- 🧬 Fictional sci-fi overlay built on real scientific data
+- **Astrophage Mode** opens on Istanbul. Select a mission report to inspect the two readings behind a fictional alert.
+- **Science Mode** shows range statistics and coverage. Switching modes preserves the station and selected date.
+- Choose 7D, 30D or 3M, then tap the plot or use the arrow keys, Home and End. The outlined dot marks the comparison day when visible.
+- Select the station to use a preset, enter coordinates or search by city with an OpenCage key.
+- The solar panorama is AI-generated artwork. Measurements come from NASA POWER.
 
 ---
 
@@ -35,11 +35,10 @@ Inspired by *Project Hail Mary*, **Astrophage Tracker** visualizes solar irradia
    
 2. Install dependencies:
    ```bash
-   npm install
+   npm ci
    ```
 
-3. Create a `.env` file and set `REACT_APP_NASA_API` to the NASA POWER API base
-   URL. Adjust this value if you need to point to a different instance.
+3. Optionally add `REACT_APP_OPENCAGE_KEY` to `.env.local` for free-text city search. Browser builds expose this value. Use presets and coordinates without a key. The NASA endpoint defaults to `https://power.larc.nasa.gov/api` and can be overridden with `REACT_APP_NASA_API`.
 
 4. Run the app:
    ```bash
@@ -49,9 +48,11 @@ Inspired by *Project Hail Mary*, **Astrophage Tracker** visualizes solar irradia
 5. Visit http://localhost:3000 in your browser.
 
 ## 🔧 Development Notes
-- You can adjust latitude and longitude using the input fields.
-- The app auto-refreshes irradiance data and graph when coordinates change.
-- By default, irradiance data is pulled for the past 7 days with a 3-day buffer.
+- Press Track to submit coordinates. Selecting a preset or a city result applies it immediately.
+- Requests cover three calendar months ending three days before the current UTC date. The last available reading may be older.
+- The fictional simulation uses drops of 2%, 5% and 10%. A missing or zero baseline disables the comparison. Local surface readings cannot establish a change in the Sun’s output.
+- Run `CI=true npm test -- --watchAll=false --runInBand` and `npm run build` before shipping.
+- See the [design roadmap](ROADMAP.md).
 
 ---
 

@@ -1,172 +1,87 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Atom, Biohazard, CircleHelp, X } from 'lucide-react';
+import '@fontsource-variable/space-grotesk/index.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
 import './App.css';
 import SolarMetricsPanel from './components/SolarMetricsPanel';
-import CityButtonPanel from './components/CityButtonPanel';
-import { geocodeCity } from './services/geocodingService';
+import StationPicker from './components/StationPicker';
 import { cityList } from './cities';
 
+function Clock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <time className="clock">{now.toISOString().slice(11, 19)} UTC</time>;
+}
 
-/**
- * The main application component.
- * It holds the state for the selected location (latitude, longitude) and renders
- * the search form, the solar metrics panel, and the list of predefined cities.
- */
-function App() {
-  // Current selected coordinates used for fetching data
-  const [latitude, setLatitude] = useState(40);
-  const [longitude, setLongitude] = useState(29);
-
-  // Input field states
-  const [latitudeInput, setLatitudeInput] = useState('40');
-  const [longitudeInput, setLongitudeInput] = useState('29');
-
-  // Error messages for validation
-  const [latError, setLatError] = useState('');
-  const [lonError, setLonError] = useState('');
-
-  // Trigger to force refresh of the solar metrics panel
-  const [refreshIndex, setRefreshIndex] = useState(0);
-
-  // City search state
-  const [city, setCity] = useState('');
-  const [cityError, setCityError] = useState('');
-  const [cities] = useState(cityList);
+export default function App() {
+  const [station, setStation] = useState(cityList.find((city) => city.name === 'Istanbul')!);
+  const [fiction, setFiction] = useState(true);
+  const help = useRef<HTMLDialogElement>(null);
 
   return (
-    <div className="App">
-      <h1>Astrophage Tracker</h1>
-
-
-      <section className="city-search-section">
-        <div className="search-form-container">
-          <form className="search-form" onSubmit={(e) => e.preventDefault()}>
-            <div className="form-row">
-              <label>
-                Search by City:
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                />
-              </label>
-              <button
-                onClick={async (e) => {
-                  e.preventDefault();
-                  // Geocode the entered city name
-                  const result = await geocodeCity(city);
-                  if (result) {
-                    setLatitude(result.lat);
-                    setLongitude(result.lon);
-                    setLatitudeInput(result.lat.toFixed(2));
-                    setLongitudeInput(result.lon.toFixed(2));
-                    setCityError('');
-                    // Trigger a refresh
-                    setRefreshIndex((prev) => prev + 1);
-                  } else {
-                    setCityError('City not found');
-                  }
-                }}
-                style={{
-                  backgroundColor: 'var(--accent-color)',
-                  border: 'none',
-                  padding: '0.3rem 0.8rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Go
-              </button>
-              {cityError && <p style={{ color: 'red' }}>{cityError}</p>}
-            </div>
-
-            <div className="form-row">
-              <label>
-                Lat:
-                <input
-                  type="number"
-                  value={latitudeInput}
-                  step="0.1"
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setLatitudeInput(value);
-                    const parsed = parseFloat(value);
-                    if (value === '' || isNaN(parsed)) {
-                      setLatError('Please enter a valid number');
-                    } else if (parsed < -90 || parsed > 90) {
-                      setLatError('Latitude must be between -90 and 90');
-                    } else {
-                      setLatError('');
-                      setLatitude(parsed);
-                    }
-                  }}
-                />
-                {latError && (
-                  <span style={{ color: 'red', marginLeft: '0.5rem' }}>{latError}</span>
-                )}
-              </label>
-              <label>
-                Lon:
-                <input
-                  type="number"
-                  value={longitudeInput}
-                  step="0.1"
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setLongitudeInput(value);
-                    const parsed = parseFloat(value);
-                    if (value === '' || isNaN(parsed)) {
-                      setLonError('Please enter a valid number');
-                    } else if (parsed < -180 || parsed > 180) {
-                      setLonError('Longitude must be between -180 and 180');
-                    } else {
-                      setLonError('');
-                      setLongitude(parsed);
-                    }
-                  }}
-                />
-                {lonError && (
-                  <span style={{ color: 'red', marginLeft: '0.5rem' }}>{lonError}</span>
-                )}
-              </label>
-              <button
-                onClick={() => setRefreshIndex((prev) => prev + 1)}
-                disabled={latError !== '' || lonError !== ''}
-                style={{
-                  backgroundColor: 'var(--accent-color)',
-                  border: 'none',
-                  padding: '0.5rem 1rem',
-                  cursor:
-                    latError !== '' || lonError !== '' ? 'not-allowed' : 'pointer',
-                  opacity: latError !== '' || lonError !== '' ? 0.5 : 1,
-                }}
-              >
-                Track
-              </button>
-            </div>
-          </form>
+    <div className={fiction ? 'mission' : 'science'}>
+      <header>
+        <div className="wrap bar">
+          <h1>
+            <img src="/solar.svg" alt="" width="42" />
+            Astrophage <span>Tracker</span>
+          </h1>
+          <div className="switch" aria-label="Dashboard mode" role="group">
+            <button aria-pressed={!fiction} onClick={() => setFiction(false)}>
+              <Atom /> Science Mode
+            </button>
+            <button aria-pressed={fiction} onClick={() => setFiction(true)}>
+              <Biohazard /> Astrophage Mode
+            </button>
+          </div>
+          <div className="tools">
+            <Clock />
+            <button aria-label="About this tracker" onClick={() => help.current?.showModal()}>
+              <CircleHelp />
+            </button>
+          </div>
         </div>
-      </section>
-
-      <section className="metrics-panel-section">
+      </header>
+      <main className="wrap">
         <SolarMetricsPanel
-          latitude={latitude}
-          longitude={longitude}
-          refreshTrigger={refreshIndex}
-          theme="dark"
+          key={JSON.stringify(station)}
+          latitude={station.lat}
+          longitude={station.lon}
+          fiction={fiction}
+          picker={<StationPicker station={station} select={setStation} />}
         />
-      </section>
-
-      <CityButtonPanel
-        cities={cities}
-        onCityClick={(lat, lon) => {
-          setLatitude(lat);
-          setLongitude(lon);
-          setLatitudeInput(lat.toFixed(2));
-          setLongitudeInput(lon.toFixed(2));
-          setRefreshIndex((prev) => prev + 1);
-        }}
-      />
+        <footer>
+          <a href="https://power.larc.nasa.gov/">NASA POWER ↗</a> · Daily surface solar energy{' '}
+          <span>Solar illustration · AI generated</span>
+        </footer>
+      </main>
+      <dialog ref={help} aria-label="About this tracker">
+        <button className="close" aria-label="Close" onClick={() => help.current?.close()}>
+          <X />
+        </button>
+        <h2>About the tracker</h2>
+        <p>
+          NASA POWER provides daily solar energy reaching a horizontal surface at your location. We
+          request three months ending three days ago. Publication can take longer. The UTC clock
+          shows current time, independent of the observation date.
+        </p>
+        <p>
+          Select a point or use the arrow keys on the chart to compare it with exactly seven days
+          earlier. A missing reading or zero baseline prevents comparison.
+        </p>
+        <p>
+          Science Mode shows measurements only. Astrophage Mode adds a fictional simulation inspired
+          by Project Hail Mary. Drops of 2%, 5% and 10% trigger minor anomaly, containment weakening
+          and containment failure respectively.
+        </p>
+        <p>
+          Clouds and seasons affect local readings. These changes do not establish that the Sun is
+          dimming.
+        </p>
+      </dialog>
     </div>
   );
 }
-
-export default App;

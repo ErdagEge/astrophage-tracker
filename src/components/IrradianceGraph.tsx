@@ -1,7 +1,4 @@
-import React from 'react';
-import {
-  Line
-} from 'react-chartjs-2';
+import { Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
   LineElement,
@@ -9,68 +6,110 @@ import {
   LinearScale,
   PointElement,
   Tooltip,
-  Legend,
+  Filler,
+  ChartOptions,
 } from 'chart.js';
+import { displayDate, Reading } from '../solar';
 
-ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement, Tooltip, Legend);
+ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement, Tooltip, Filler);
 
 interface Props {
-  labels: string[];
-  data: number[];
-  theme: 'light' | 'dark';
+  rows: Reading[];
+  selected: number;
+  choose: (index: number) => void;
+  fiction: boolean;
 }
 
-/**
- * Renders a line chart displaying solar irradiance data over time.
- * Uses Chart.js for rendering and adapts colors based on CSS variables.
- */
-const IrradianceGraph: React.FC<Props> = ({ labels, data, theme }) => {
-  // Retrieve CSS variables for consistent theming
-  const styles = getComputedStyle(document.body);
-  const accent = styles.getPropertyValue('--accent-color').trim();
-  const accentLight = styles.getPropertyValue('--accent-light').trim();
-  const gridColor = styles.getPropertyValue('--grid-color').trim();
-
-  const chartData = {
-    labels,
-    datasets: [
-      {
-        label: 'Irradiance',
-        data,
-        borderColor: accent,
-        backgroundColor: accentLight,
-        tension: 0.3,
-        pointRadius: 3,
-        pointBackgroundColor: accent,
-      },
-    ],
-  };
-
-  const options = {
-    responsive: true,
+export default function IrradianceGraph({ rows, selected, choose, fiction }: Props) {
+  const accent = fiction ? '#ff884d' : '#58e6d3';
+  const ticks = { color: '#a1acb9', font: { family: 'IBM Plex Mono', size: 11 } };
+  const options: ChartOptions<'line'> = {
     maintainAspectRatio: false,
+    animation: false,
+    interaction: { intersect: false, mode: 'index' },
+    onClick(event, _, chart) {
+      if (event.x === null) return;
+      const index = chart.scales.x.getValueForPixel(event.x);
+      if (index !== undefined && rows[index]) choose(index);
+    },
     plugins: {
-      legend: {
-        labels: { color: accent },
+      tooltip: {
+        callbacks: {
+          title: (items) => displayDate(rows[items[0].dataIndex].date, true),
+          label: (item) => item.formattedValue + ' kWh/m²/day',
+        },
       },
     },
     scales: {
       x: {
-        ticks: { color: accent },
-        grid: { color: gridColor },
+        grid: { display: false },
+        ticks: { ...ticks, maxTicksLimit: 7, maxRotation: 0, autoSkipPadding: 18 },
       },
       y: {
-        ticks: { color: accent },
-        grid: { color: gridColor },
+        beginAtZero: true,
+        ticks: { ...ticks, maxTicksLimit: 6, padding: 10 },
+        grid: { color: '#27303a' },
       },
     },
   };
-
   return (
-    <div style={{ width: '100%', maxWidth: '900px', height: '400px', margin: '0 auto' }}>
-      <Line key={theme} data={chartData} options={options} />
+    <div
+      className="plot"
+      role="slider"
+      tabIndex={0}
+      aria-label="Observation date"
+      aria-valuemin={0}
+      aria-valuemax={rows.length - 1}
+      aria-valuenow={selected}
+      aria-valuetext={displayDate(rows[selected].date, true)}
+      onKeyDown={(event) => {
+        const keys: Record<string, number> = {
+          ArrowRight: selected + 1,
+          ArrowUp: selected + 1,
+          ArrowLeft: selected - 1,
+          ArrowDown: selected - 1,
+          Home: 0,
+          End: rows.length - 1,
+        };
+        if (Object.hasOwnProperty.call(keys, event.key)) {
+          event.preventDefault();
+          if (rows[keys[event.key]]) choose(keys[event.key]);
+        }
+      }}
+    >
+      <Line
+        options={options}
+        data={{
+          labels: rows.map((row) => displayDate(row.date)),
+          datasets: [
+            {
+              data: rows.map((row) => row.value),
+              fill: true,
+              borderColor: accent,
+              borderWidth: 2,
+              backgroundColor: ({ chart }) => {
+                const gradient = chart.ctx.createLinearGradient(0, 0, 0, chart.height);
+                gradient.addColorStop(0, accent + '60');
+                gradient.addColorStop(1, accent + '00');
+                return gradient;
+              },
+              pointRadius: rows.map((row, i) =>
+                i === selected
+                  ? 5
+                  : i === selected - 7
+                    ? 4
+                    : rows[i - 1]?.value == null && rows[i + 1]?.value == null
+                      ? 2
+                      : 0,
+              ),
+              pointBackgroundColor: rows.map((_, i) => (i === selected ? accent : '#10141b')),
+              pointBorderColor: rows.map((_, i) => (i === selected ? '#fff' : accent)),
+              pointHoverRadius: 5,
+              cubicInterpolationMode: 'monotone',
+            },
+          ],
+        }}
+      />
     </div>
   );
-};
-
-export default IrradianceGraph;
+}

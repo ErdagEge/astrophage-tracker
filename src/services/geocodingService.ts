@@ -1,23 +1,16 @@
-/**
- * Geocodes a city name to get its latitude and longitude using the OpenCage Geocoding API.
- *
- * @param city - The name of the city to geocode.
- * @returns A promise that resolves to an object containing `lat` and `lon`, or `null` if the city is not found or an error occurs.
- */
-export async function geocodeCity(city: string): Promise<{ lat: number; lon: number } | null> {
+export async function geocodeCity(city: string, signal: AbortSignal) {
+  const key = process.env.REACT_APP_OPENCAGE_KEY;
+  if (!key) throw new Error('OpenCage key missing');
 
-    const apiKey = process.env.REACT_APP_OPENCAGE_KEY;
-    const encoded = encodeURIComponent(city);
-    const url = `https://api.opencagedata.com/geocode/v1/json?q=${encoded}&key=${apiKey}`;
+  const query = new URLSearchParams({ q: city, key, limit: '1' });
+  const response = await fetch(`https://api.opencagedata.com/geocode/v1/json?${query}`, { signal });
+  if (!response.ok) throw new Error('City lookup failed');
 
-    const res = await fetch(url);
-    if (!res.ok) return null;
-
-    const data = await res.json();
-    // Return null if no results are found
-    if (data.results.length === 0) return null;
-
-    // Extract latitude and longitude from the first result
-    const { lat, lng } = data.results[0].geometry;
-    return { lat, lon: lng };
+  const { results } = await response.json();
+  if (!results.length) return null;
+  const { lat, lng } = results[0].geometry;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    throw new Error('Invalid coordinates');
+  }
+  return { lat: Number(lat), lon: Number(lng) };
 }

@@ -27,15 +27,16 @@ export async function fetchSolarIrradiance(
   latitude: number,
   longitude: number,
   startDate: string,
-  endDate: string
+  endDate: string,
+  signal: AbortSignal
 ): Promise<SolarIrradianceResponse> {
   // Construct the API URL with query parameters
   const url = `${NASA_API_BASE}/temporal/daily/point?parameters=ALLSKY_SFC_SW_DWN&start=${startDate}&end=${endDate}&latitude=${latitude}&longitude=${longitude}&community=RE&format=JSON`;
 
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error('Failed to fetch solar irradiance data');
   }
 
-  return await response.json();
+  return response.json();
 }

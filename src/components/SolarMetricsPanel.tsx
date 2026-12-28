@@ -1,103 +1,205 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchSolarIrradiance } from '../services/nasaPowerService';
+import {
+  dailySeries,
+  Reading,
+  requestRange,
+  displayDate,
+  percentText,
+  weeklyChange,
+} from '../solar';
 import IrradianceGraph from './IrradianceGraph';
-import AstrophageWarningPanel from './AstrophageWarningPanel';
+import ObservationPanel from './ObservationPanel';
+import {
+  Activity,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Sun,
+  TrendingUp,
+  TrendingDown,
+} from 'lucide-react';
 
-export interface SolarMetricsPanelProps {
+interface Props {
   latitude: number;
   longitude: number;
-  refreshTrigger: number;
-  theme: 'light' | 'dark';
+  picker?: React.ReactNode;
+  fiction?: boolean;
 }
 
-/**
- * Main panel component that fetches and displays solar irradiance metrics.
- * It manages the data fetching state and renders the warning panel, data list, and graph.
- */
-function SolarMetricsPanel({
-  latitude,
-  longitude,
-  refreshTrigger,
-  theme,
-}: SolarMetricsPanelProps) {
-  // State for storing irradiance values
-  const [irradianceData, setIrradianceData] = useState<number[]>([]);
-  // State for storing formatted dates corresponding to the data
-  const [dates, setDates] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+function SolarMetricsPanel({ latitude, longitude, picker, fiction = true }: Props) {
+  const [series, setSeries] = useState<Reading[]>([]);
+  const [status, setStatus] = useState('Loading NASA POWER data…');
 
-  // Fetch data whenever latitude, longitude, or refreshTrigger changes
+  const [attempt, retry] = useState(0);
+  const [range, setRange] = useState(30);
+  const [cursor, setCursor] = useState<number | null>(null);
+
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      const today = new Date();
-      today.setDate(today.getDate() - 3); // buffer for latest data, as API might not have yesterday's data yet
-      const pastDate = new Date(today);
-      pastDate.setMonth(today.getMonth() - 3); // Fetch data for the last 3 months
+    setCursor(null);
+    const { start, end } = requestRange(new Date());
+    const controller = new AbortController();
+    const { signal } = controller;
 
+    setStatus('Loading NASA POWER data…');
+    fetchSolarIrradiance(latitude, longitude, start, end, signal)
+      .then((data) => {
+        if (signal.aborted) return;
+        const readings = dailySeries(data.properties.parameter.ALLSKY_SFC_SW_DWN);
+        setSeries(readings);
+        setStatus(readings.length ? '' : 'No readings available for this period.');
+      })
+      .catch(() => {
+        if (!signal.aborted) setStatus('Could not load NASA POWER data.');
+      });
+    return () => controller.abort();
+  }, [latitude, longitude, attempt]);
 
-      const format = (date: Date) =>
-        date.toISOString().split('T')[0].replace(/-/g, '');
+  const start = Math.max(0, series.length - range);
+  const index = cursor ?? series.length - 1;
+  const reading = series[index];
+  const change = weeklyChange(series, index);
+  const Trend = change && change.percent < 0 ? TrendingDown : TrendingUp;
+  const isLatest = index === series.length - 1;
 
-      try {
-        const data = await fetchSolarIrradiance(
-          latitude,
-          longitude,
-          format(pastDate),
-          format(today)
-        );
-
-        const irradianceMap = data.properties.parameter.ALLSKY_SFC_SW_DWN;
-
-        // Filter out invalid values (usually -999 for missing data)
-        const filtered = Object.entries(irradianceMap).filter(([, value]) => value > -900);
-
-        const formatDisplayDate = (raw: string) => {
-          const year = raw.slice(0, 4);
-          const month = raw.slice(4, 6);
-          const day = raw.slice(6, 8);
-          return `${day}-${month}-${year}`;
-        };
-
-        setDates(filtered.map(([key]) => formatDisplayDate(key)));
-        setIrradianceData(filtered.map(([, value]) => value));
-
-      } catch (err) {
-        setError('Could not load data.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, [latitude, longitude, refreshTrigger]);
+  function select(index: number) {
+    if (index < start) setRange(Infinity);
+    setCursor(index);
+  }
 
   return (
-    <div>
-      <h2>Solar Irradiance (kWh/m²/day)</h2>
-      {loading ? (
-        <p>Loading data...</p>
-      ) : (
+    <>
+      <section className="hero">
+        {picker}
+        {status ? (
+          <div role="status">
+            {status}
+            {!status.startsWith('Loading') && (
+              <button onClick={() => retry(attempt + 1)}>Retry</button>
+            )}
+          </div>
+        ) : (
+          reading && (
+            <>
+              <div className="metrics" aria-live="polite">
+                <div>
+                  <div className="eyebrow">
+                    <Sun />
+                    Solar irradiance
+                  </div>
+                  <div className="score">
+                    {reading.value?.toFixed(2) ?? '—'} <span>kWh/m²/day</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="eyebrow">
+                    <Trend />
+                    7-day change
+                  </div>
+                  <div className="delta">
+                    {change ? percentText(change.percent) : 'Unavailable'}
+                  </div>
+                </div>
+              </div>
+              <div className="date">
+                <CalendarDays />
+                {isLatest ? 'Latest reading' : 'Selected reading'} ·{' '}
+                {displayDate(reading.date, true)}
+                <span>NASA POWER</span>
+              </div>
+            </>
+          )
+        )}
+      </section>
+      {!status && reading && (
         <>
-          <AstrophageWarningPanel data={irradianceData} dates={dates} />
-          {error && <p>{error}</p>}
-          {!error && irradianceData.length > 0 && (
-            <div className="scroll-container">
-            <ul>
-              {dates.map((date, idx) => (
-                <li key={date}>
-                  <strong>{date}:</strong> {irradianceData[idx].toFixed(2)}
-                </li>
-              ))}
-            </ul>
+          <div className="grid">
+            <section className="panel chart">
+              <div className="heading">
+                <h2>
+                  <Activity />
+                  Solar telemetry
+                </h2>
+                <div className="switch ranges">
+                  {[
+                    [7, '7D'],
+                    [30, '30D'],
+                    [Infinity, '3M'],
+                  ].map(([n, label]) => (
+                    <button
+                      key={label}
+                      aria-pressed={range === n}
+                      onClick={() => {
+                        setRange(Number(n));
+                        if (index < series.length - Number(n)) setCursor(null);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="units">Daily irradiance · kWh/m²/day</p>
+              <IrradianceGraph
+                rows={series.slice(start)}
+                selected={index - start}
+                choose={(i) => select(i + start)}
+                fiction={fiction}
+              />
+              <div className="scrub">
+                <button
+                  disabled={index === start}
+                  aria-label="Previous day"
+                  onClick={() => select(index - 1)}
+                >
+                  <ChevronLeft />
+                </button>
+                <time>{displayDate(reading.date, true)}</time>
+                <button disabled={isLatest} aria-label="Next day" onClick={() => select(index + 1)}>
+                  <ChevronRight />
+                </button>
+                <button disabled={isLatest} onClick={() => setCursor(null)}>
+                  Latest
+                </button>
+                <span>{reading.value?.toFixed(2) ?? '—'} kWh/m²/day</span>
+              </div>
+            </section>
+            <ObservationPanel
+              rows={series}
+              start={start}
+              index={index}
+              choose={select}
+              fiction={fiction}
+            />
+          </div>
+          <details className="panel history">
+            <summary>
+              <Database />
+              Daily readings <span>{series.length} days</span>
+            </summary>
+            <div>
+              {series
+                .map((row, i) => (
+                  <button
+                    key={row.date}
+                    aria-pressed={i === index}
+                    onClick={() => {
+                      select(i);
+                      document.querySelector('.hero')?.scrollIntoView();
+                    }}
+                  >
+                    {displayDate(row.date, true)}{' '}
+                    <span>{row.value?.toFixed(2) ?? '—'} kWh/m²/day</span>
+                  </button>
+                ))
+                .reverse()}
             </div>
-          )}
-          <IrradianceGraph labels={dates} data={irradianceData} theme={theme} />
+          </details>
         </>
       )}
-    </div>
+    </>
   );
-};
+}
 
 export default SolarMetricsPanel;
