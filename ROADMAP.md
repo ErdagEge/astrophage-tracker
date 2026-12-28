@@ -10,9 +10,9 @@ For the next usability check, ask five first-time visitors to identify the obser
 
 Earth network includes 20 station presets, a rotating globe, coordinate entry, two-city comparison and a shared daily chart. Marker lights indicate selectable locations, independent of data availability.
 
-## Phase 5 · Exploration
+## Phase 5 · Implemented
 
-- Add a replayable mission log. Selecting a log entry moves the chart cursor to that date. Support a shareable URL with station, date, range and simulation state. Exclude credentials and make sharing precise coordinates deliberate.
+Mission replay follows the chart and mission log. The globe animates fictional spherical waves for qualifying historical drops. Shareable sessions reopen paused, with explicit opt-in for precise custom coordinates.
 
 ## Engineering follow-up
 
